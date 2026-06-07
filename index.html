@@ -23,11 +23,11 @@
 <div id="root"></div>
 <script type="text/babel">
 const { useState, useEffect, useCallback, useRef } = React;
-
+ 
 // ── CONFIG ────────────────────────────────────────────────────────────────────
 // Pega tu URL de Apps Script aquí después de publicarla
 let APPS_SCRIPT_URL = "";
-
+ 
 const MENU_ITEMS = ["Bandeja Paisa","Asado","Pechuga","Pizza"];
 const MENU_EMOJI = {"Bandeja Paisa":"🍛","Asado":"🥩","Pechuga":"🍗","Pizza":"🍕"};
 const COSTOS = {"Bandeja Paisa":8000,"Asado":17000,"Pechuga":7000,"Pizza":7000};
@@ -47,9 +47,9 @@ const DEMO = [
   {_id:4,ID:"GT-005",Nombre:"Luis Mora","Fecha Tour":todayISO,Tour:"Guatapé","Numero de Telefono":"3007778899",Direccion:"Hotel Dann Carlton","# Personas":"2",Asesor:"Ana Torres","Tipo Tour":"Estándar","Plato Almuerzo":"Bandeja Paisa",Pickup:"Uber","Operador Uber":"OP-1","Hora Recogida":"06:50","Estado Operacion":"Recogido",Influencer:"","Metodo de Pago":"Efectivo","Notas Operacion":""},
   {_id:5,ID:"GT-006",Nombre:"Sophie Dupont","Fecha Tour":todayISO,Tour:"Guatapé","Numero de Telefono":"3112223344",Direccion:"The Charlee Hotel","# Personas":"1",Asesor:"Juan Mesa","Tipo Tour":"Plus","Plato Almuerzo":"Pechuga",Pickup:"Uber","Operador Uber":"OP-2","Hora Recogida":"06:35","Estado Operacion":"Confirmado",Influencer:"@travel_so","Metodo de Pago":"Tarjeta","Notas Operacion":""},
 ];
-
+ 
 const fmt = n => new Intl.NumberFormat("es-CO").format(n);
-
+ 
 // ── BASE UI ───────────────────────────────────────────────────────────────────
 const Pill = ({children,color,size=11})=>(
   <span style={{background:color+"20",color,border:`1px solid ${color}40`,borderRadius:20,padding:"2px 9px",fontSize:size,fontWeight:700,whiteSpace:"nowrap"}}>{children}</span>
@@ -62,30 +62,37 @@ const KPI = ({icon,label,value,sub,color="#f97316"})=>(
     {sub&&<div style={{color:"rgba(255,255,255,0.2)",fontSize:10,marginTop:2}}>{sub}</div>}
   </div>
 );
-
+ 
 // ── SETUP SCREEN ──────────────────────────────────────────────────────────────
 function Setup({onConnect,onDemo}){
   const [url,setUrl]=useState(APPS_SCRIPT_URL);
   const [loading,setLoading]=useState(false);
   const [err,setErr]=useState("");
-
+ 
+  const jsonp = (endpoint) => new Promise((resolve, reject) => {
+    const cbName = "cb_" + Date.now();
+    const script = document.createElement("script");
+    window[cbName] = (data) => { delete window[cbName]; document.body.removeChild(script); resolve(data); };
+    script.onerror = () => { delete window[cbName]; document.body.removeChild(script); reject(new Error("Failed")); };
+    script.src = endpoint + "?callback=" + cbName;
+    document.body.appendChild(script);
+  });
+ 
   const connect = async()=>{
     if(!url.trim()){setErr("Pega la URL del Apps Script");return;}
     setLoading(true);setErr("");
     try{
-      const res = await fetch(url);
-      const json = await res.json();
-      if(!json.ok) throw new Error("El script respondió con error");
-      
-      APPS_SCRIPT_URL = url;
-      onConnect(json.rows);
+      const data = await jsonp(url.trim());
+      if(!data.ok) throw new Error("El script respondió con error");
+      APPS_SCRIPT_URL = url.trim();
+      onConnect(data.rows);
     }catch(e){
-      setErr("No se pudo conectar: "+e.message+". Verifica que el script esté publicado como 'Cualquier persona'.");
+      setErr("No se pudo conectar: "+e.message);
     }finally{setLoading(false);}
   };
-
+ 
   const s={background:"rgba(255,255,255,0.05)",border:"1px solid rgba(255,255,255,0.1)",borderRadius:10,color:"#fff",padding:"12px 14px",fontSize:13,width:"100%",outline:"none"};
-
+ 
   return(
     <div style={{minHeight:"100vh",background:"#0a0a0f",display:"flex",alignItems:"center",justifyContent:"center",padding:24}}>
       <div style={{maxWidth:520,width:"100%"}}>
@@ -94,23 +101,23 @@ function Setup({onConnect,onDemo}){
           <div style={{fontWeight:900,fontSize:22,color:"#fff"}}>Discovering Colombia</div>
           <div style={{color:"rgba(255,255,255,0.3)",fontSize:12,marginTop:4,letterSpacing:2,textTransform:"uppercase"}}>Operaciones · Guatapé</div>
         </div>
-
+ 
         <div style={{background:"rgba(255,255,255,0.03)",border:"1px solid rgba(255,255,255,0.07)",borderRadius:20,padding:"28px 32px"}}>
           <div style={{color:"#fff",fontWeight:800,fontSize:17,marginBottom:6}}>Conectar Google Apps Script</div>
           <div style={{color:"rgba(255,255,255,0.35)",fontSize:13,marginBottom:22,lineHeight:1.6}}>
             Pega la URL de tu Apps Script publicado. Esta conexión lee y escribe directo en tu Sheet sin bloqueos.
           </div>
-
+ 
           <textarea value={url} onChange={e=>{setUrl(e.target.value);setErr("");}} placeholder="https://script.google.com/macros/s/.../exec" rows={3}
             style={{...s,fontFamily:"monospace",fontSize:12,resize:"none",borderColor:err?"rgba(239,68,68,0.5)":"rgba(255,255,255,0.1)"}}/>
-
+ 
           {err&&<div style={{color:"#ef4444",fontSize:12,marginTop:8,background:"rgba(239,68,68,0.08)",borderRadius:8,padding:"8px 12px"}}>⚠️ {err}</div>}
-
+ 
           <button onClick={connect} disabled={loading}
             style={{width:"100%",background:loading?"rgba(249,115,22,0.3)":"linear-gradient(135deg,#f97316,#f59e0b)",color:"#000",border:"none",borderRadius:12,padding:"13px",cursor:"pointer",fontWeight:900,fontSize:15,marginTop:14}}>
             {loading?"Conectando...":"Conectar →"}
           </button>
-
+ 
           {/* Instrucciones */}
           <div style={{marginTop:24,paddingTop:20,borderTop:"1px solid rgba(255,255,255,0.06)"}}>
             <div style={{color:"rgba(255,255,255,0.25)",fontSize:10,fontWeight:700,letterSpacing:2,textTransform:"uppercase",marginBottom:12}}>Cómo publicar el Apps Script</div>
@@ -127,7 +134,7 @@ function Setup({onConnect,onDemo}){
               </div>
             ))}
           </div>
-
+ 
           <button onClick={onDemo}
             style={{width:"100%",background:"rgba(59,130,246,0.1)",color:"#3b82f6",border:"1px solid rgba(59,130,246,0.2)",borderRadius:10,padding:"10px",cursor:"pointer",fontWeight:700,fontSize:13,marginTop:16}}>
             Ver con datos de ejemplo →
@@ -137,7 +144,7 @@ function Setup({onConnect,onDemo}){
     </div>
   );
 }
-
+ 
 // ── CLIENT CARD ───────────────────────────────────────────────────────────────
 function Card({r,onUpdate,compact}){
   const st=STATUS[r["Estado Operacion"]]||STATUS["Pendiente"];
@@ -202,7 +209,7 @@ function Card({r,onUpdate,compact}){
     </div>
   );
 }
-
+ 
 // ── VISTAS ────────────────────────────────────────────────────────────────────
 function Lideres({rows,onUpdate}){
   const [vista,setVista]=useState("tarjetas");
@@ -290,7 +297,7 @@ function Lideres({rows,onUpdate}){
     </div>
   );
 }
-
+ 
 function Operadores({rows,onUpdate,op}){
   const mis=[...rows.filter(r=>r["Operador Uber"]===op)].sort((a,b)=>(a["Hora Recogida"]||"").localeCompare(b["Hora Recogida"]||""));
   return(
@@ -308,7 +315,7 @@ function Operadores({rows,onUpdate,op}){
     </div>
   );
 }
-
+ 
 function Restaurante({rows}){
   const platos=MENU_ITEMS.map(p=>({p,n:rows.filter(r=>r["Plato Almuerzo"]===p).length}));
   const sin=rows.filter(r=>!r["Plato Almuerzo"]).length;
@@ -337,7 +344,7 @@ function Restaurante({rows}){
     </div>
   );
 }
-
+ 
 function Conductores({rows}){
   const bus=[...rows.filter(r=>r["Tipo Tour"]==="Estándar")].sort((a,b)=>(a["Hora Recogida"]||"").localeCompare(b["Hora Recogida"]||""));
   const oan=[...rows.filter(r=>r["Tipo Tour"]==="Plus")].sort((a,b)=>(a["Hora Recogida"]||"").localeCompare(b["Hora Recogida"]||""));
@@ -380,7 +387,7 @@ function Conductores({rows}){
     </div>
   );
 }
-
+ 
 // ── APP ───────────────────────────────────────────────────────────────────────
 const ROLES=[
   {id:"lideres",label:"Líderes",icon:"⚡",color:"#f97316"},
@@ -389,7 +396,7 @@ const ROLES=[
   {id:"restaurante",label:"Restaurante",icon:"🍽️",color:"#f59e0b"},
   {id:"conductores",label:"Conductores",icon:"🚌",color:"#3b82f6"},
 ];
-
+ 
 function App(){
   const [screen,setScreen]=useState("setup"); // siempre empieza en setup // setup | dashboard
   const [isDemo,setIsDemo]=useState(false);
@@ -400,26 +407,26 @@ function App(){
   const [clock,setClock]=useState(new Date().toLocaleTimeString("es-CO"));
   const [lastSync,setLastSync]=useState(null);
   const [saving,setSaving]=useState(false);
-
+ 
   useEffect(()=>{const t=setInterval(()=>setClock(new Date().toLocaleTimeString("es-CO")),1000);return()=>clearInterval(t);},[]);
-
+ 
   const refresh=useCallback(async()=>{
     if(isDemo||!APPS_SCRIPT_URL) return;
     try{
-      const res=await fetch(APPS_SCRIPT_URL);
+      const res=await fetch(APPS_SCRIPT_URL + '?callback=data', {mode: 'cors'});
       const json=await res.json();
       if(json.ok) setAllRows(json.rows.map((r,i)=>({...r,_id:i})));
       setLastSync(new Date().toLocaleTimeString("es-CO"));
     }catch(e){console.error(e);}
   },[isDemo]);
-
+ 
   useEffect(()=>{
     if(screen==="dashboard"&&!isDemo){refresh();const t=setInterval(refresh,30000);return()=>clearInterval(t);}
   },[screen,isDemo,refresh]);
-
+ 
   const onConnect=rows=>{setAllRows(rows.map((r,i)=>({...r,_id:i})));setScreen("dashboard");};
   const onDemo=()=>{setAllRows(DEMO);setIsDemo(true);setScreen("dashboard");setLastSync(new Date().toLocaleTimeString("es-CO"));};
-
+ 
   const onUpdate=useCallback(async(id,fields)=>{
     setAllRows(prev=>prev.map(r=>r._id===id?{...r,...fields}:r));
     if(isDemo||!APPS_SCRIPT_URL) return;
@@ -430,12 +437,12 @@ function App(){
     }catch(e){console.error(e);}
     finally{setSaving(false);}
   },[isDemo,allRows]);
-
-  const rows=allRows.filter(r=>r.Tour?.toLowerCase().includes("guatap")&&(r["Fecha Tour"]===fecha||isDemo));
+ 
+  const rows=allRows.filter(r=>r.Tour?.toLowerCase().includes("guatap") || r.Tour?.toLowerCase().includes("gautap")&&(r["Fecha Tour"]===fecha||isDemo));
   const progress=rows.length>0?Math.round((rows.filter(r=>["Confirmado","Recogido"].includes(r["Estado Operacion"])).length/rows.length)*100):0;
-
+ 
   if(screen==="setup") return <Setup onConnect={onConnect} onDemo={onDemo}/>;
-
+ 
   return(
     <div style={{minHeight:"100vh",background:"#0a0a0f",color:"#e0e4f0",fontFamily:"'Syne',system-ui,sans-serif"}}>
       <div style={{background:"rgba(255,255,255,0.02)",borderBottom:"1px solid rgba(255,255,255,0.05)",padding:"0 20px",display:"flex",alignItems:"center",justifyContent:"space-between",height:56,position:"sticky",top:0,zIndex:100}}>
@@ -464,7 +471,7 @@ function App(){
           <span style={{color:"#f97316",fontFamily:"monospace",fontWeight:900,fontSize:14}}>{clock}</span>
         </div>
       </div>
-
+ 
       <div style={{display:"flex",minHeight:"calc(100vh - 56px)"}}>
         <div style={{width:70,background:"rgba(255,255,255,0.01)",borderRight:"1px solid rgba(255,255,255,0.04)",padding:"12px 0",display:"flex",flexDirection:"column",alignItems:"center",gap:4,flexShrink:0}}>
           {ROLES.map(r=>(
@@ -495,7 +502,7 @@ function App(){
     </div>
   );
 }
-
+ 
 ReactDOM.createRoot(document.getElementById("root")).render(<App/>);
 </script>
 </body>
